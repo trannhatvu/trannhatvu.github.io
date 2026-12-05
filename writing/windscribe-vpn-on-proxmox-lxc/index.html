@@ -1,0 +1,349 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Run qBittorrent through Windscribe on a Proxmox LXC with a persistent nftables kill switch and working LAN access."><meta name="theme-color" content="#f8fafc"><meta name="generator" content="Astro v7.4.10"><title>Windscribe VPN on Proxmox LXC: Complete installation checklist — Raini’s Petit Coin</title><link rel="canonical" href="https://trannhatvu.github.io/writing/windscribe-vpn-on-proxmox-lxc/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta property="og:type" content="article"><meta property="og:title" content="Windscribe VPN on Proxmox LXC: Complete installation checklist — Raini’s Petit Coin"><meta property="og:description" content="Run qBittorrent through Windscribe on a Proxmox LXC with a persistent nftables kill switch and working LAN access."><meta property="og:url" content="https://trannhatvu.github.io/writing/windscribe-vpn-on-proxmox-lxc/"><meta property="og:site_name" content="A little corner for curious minds"><meta property="og:locale" content="en_US"><script>
+      (() => {
+        let preference;
+        try { preference = localStorage.getItem('theme'); }
+        catch (error) { console.warn('Theme preference storage is unavailable.', error); }
+        const theme = preference === 'dark' || preference === 'light'
+          ? preference : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script><link rel="stylesheet" href="/_astro/Base.Dvh2bKrb.css"></head><body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><a class="brand" href="/" aria-label="Raini’s Petit Coin — A little corner for curious minds"><span class="brand-mark" aria-hidden="true">r<span>.</span></span><span class="brand-name">Raini’s Petit Coin<span class="brand-subtitle">personal blog</span></span></a><nav lang="en" aria-label="Main navigation"><a href="/writing/" aria-current="page">Writing</a><a href="/notes/">Notes</a><a href="/about/">About</a></nav><div class="header-tools"><a class="icon-button search-link" href="/search/" aria-label="Search" title="Search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg></a><button class="icon-button theme-toggle" type="button" aria-label="Switch color theme" title="Switch color theme" aria-pressed="false" hidden><svg class="sun-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"></path></svg><svg class="moon-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z"></path></svg></button></div></header><main id="main" class="site-main" tabindex="-1"><a class="subtle-link article-back" href="/writing/">← Back to writing</a><article class="article-shell" data-pagefind-body data-copy="Copy" data-copied="Copied" data-copy-error="Copy failed" data-diagram-error="The diagram could not render. Its source is shown below."><header class="article-heading"><p class="eyebrow">Tutorial</p><h1 data-pagefind-meta="title">Windscribe VPN on Proxmox LXC: Complete installation checklist</h1><p class="article-description" data-pagefind-meta="description">Run qBittorrent through Windscribe on a Proxmox LXC with a persistent nftables kill switch and working LAN access.</p><div class="entry-meta"><time datetime="2026-12-06T00:00:00.000Z">6 Dec 2026</time><span aria-hidden="true">/</span><span>7 min read</span></div><div class="tags"><a href="/tags/proxmox/">Proxmox</a><a href="/tags/vpn/">VPN</a><a href="/tags/networking/">Networking</a></div></header><div class="article-layout"><div class="prose"><p>This guide configures qBittorrent inside an unprivileged Debian 13 LXC container
+on Proxmox VE. It uses Windscribe’s WireGuard configuration and nftables to
+prevent direct internet access when the VPN disconnects while preserving access
+to the local network.</p>
+<p>The checklist assumes that you control the Proxmox host, can replace the
+example IP addresses with your LAN values, and have a Windscribe WireGuard
+configuration available.</p>
+<h2 id="1-install-qbittorrent-with-community-scripts">1. Install qBittorrent with Community Scripts</h2>
+<p>Use the <a href="https://community-scripts.org/scripts/qbittorrent">qBittorrent | Community Scripts</a>
+installer on the Proxmox host.</p>
+<p>From the Proxmox shell:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">bash</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -c</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> "$(</span><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -fsSL</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/qbittorrent.sh)"</span></span></code></pre>
+<p>Example environment:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Container ID</td>
+<td><code>102</code></td>
+</tr>
+<tr>
+<td>LAN interface</td>
+<td><code>eth0</code></td>
+</tr>
+<tr>
+<td>Container IP</td>
+<td><code>192.168.1.109</code></td>
+</tr>
+<tr>
+<td>LAN subnet</td>
+<td><code>192.168.1.0/24</code></td>
+</tr>
+<tr>
+<td>Gateway</td>
+<td><code>192.168.1.254</code></td>
+</tr>
+<tr>
+<td>Web UI port</td>
+<td><code>8090</code></td>
+</tr>
+</tbody>
+</table>
+<p>Read the generated qBittorrent credentials from the Proxmox host:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> cat</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /root/qbittorrent.creds</span></span></code></pre>
+<p>Verify the container’s network from the Proxmox host:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ip</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -br</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> addr</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ip</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> route</span></span></code></pre>
+<p>Open <code>http://192.168.1.109:8090</code> in a browser on the LAN, replace the example
+IP with the container IP, and sign in with the generated credentials.</p>
+<h2 id="2-install-required-packages">2. Install Required Packages</h2>
+<p>Inside the container as root:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">apt</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> update</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">apt</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> install</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -y</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wireguard-tools</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> openresolv</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> nftables</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> curl</span></span></code></pre>
+<p><code>wg-quick</code> uses <code>resolvconf</code> when the configuration contains a DNS setting. Without it, VPN startup may fail.</p>
+<h2 id="3-generate-wireguard-configuration">3. Generate WireGuard Configuration</h2>
+<p>Generate a WireGuard configuration from your VPN provider.</p>
+<p>For Windscribe, use the official <a href="https://windscribe.com/features/config-generators">WireGuard configuration generator</a> available to eligible paid accounts.</p>
+<p>Save the configuration as:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>/etc/wireguard/wg0.conf</span></span></code></pre>
+<p>Set permissions:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">chmod</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 600</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /etc/wireguard/wg0.conf</span></span></code></pre>
+<p>Example configuration:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="ini"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">[Interface]</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">PrivateKey</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = YOUR_PRIVATE_KEY</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">Address</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = YOUR_VPN_ADDRESS</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">DNS</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = 10.255.255.2</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">MTU</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = 1280</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">FwMark</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = 0xca6c</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">[Peer]</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">PublicKey</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = SERVER_PUBLIC_KEY</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">PresharedKey</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = YOUR_PRESHARED_KEY</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">AllowedIPs</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = 0.0.0.0/0, ::/0</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">Endpoint</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> = YOUR_VPN_HOSTNAME:443</span></span></code></pre>
+<p>The MTU and fwmark values above are from the tested environment. They are not universal defaults.</p>
+<h2 id="4-verify-dns-before-starting-vpn">4. Verify DNS Before Starting VPN</h2>
+<p>Check the resolver:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">cat</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /etc/resolv.conf</span></span></code></pre>
+<p>Test the VPN endpoint hostname:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">getent</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ahostsv4</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> YOUR_VPN_HOSTNAME</span></span></code></pre>
+<p>WireGuard must resolve the endpoint hostname before connecting.</p>
+<p>A strict firewall may block DNS queries outside the VPN.</p>
+<p>For a homelab, a local DNS resolver such as AdGuard Home can provide DNS bootstrap, provided the firewall explicitly allows access to it.</p>
+<p>Avoid allowing unrestricted external DNS traffic through the physical interface.</p>
+<h2 id="5-start-wireguard-safely">5. Start WireGuard Safely</h2>
+<p>First, check whether WireGuard is already running:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> is-active</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg-quick@wg0</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> link</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span></span></code></pre>
+<p>If the interface does not exist and the service is inactive:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> start</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg-quick@wg0</span></span></code></pre>
+<p>If <code>wg0</code> already exists but systemd reports inactive, determine how it was started before changing its state.</p>
+<p>Verify:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -br</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> addr</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">wg</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span></span></code></pre>
+<h2 id="6-verify-routing">6. Verify Routing</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> rule</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> route</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> table</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> all</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> route</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> get</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 1.1.1.1</span></span></code></pre>
+<p>Expected behavior:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>1.1.1.1 dev wg0</span></span></code></pre>
+<p>The exact routing table number may differ.</p>
+<p>Check WireGuard’s packet mark:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">wg</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> fwmark</span></span></code></pre>
+<p>Policy routing separates normal internet traffic from WireGuard’s encrypted transport packets.</p>
+<h2 id="7-test-vpn-connectivity">7. Test VPN Connectivity</h2>
+<p>Test ICMP:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ping</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -c</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 3</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 1.1.1.1</span></span></code></pre>
+<p>Test HTTPS:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -v</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --max-time</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 10</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://1.1.1.1</span></span></code></pre>
+<p>Check public IP:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -fsS</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --interface</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --max-time</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 10</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://api.ipify.org</span></span></code></pre>
+<h3 id="if-https-fails-but-ping-works">If HTTPS fails but ping works</h3>
+<p>Check MTU:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> link</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span></span></code></pre>
+<p>Temporarily test:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> link</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> set</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> dev</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> mtu</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 1280</span></span></code></pre>
+<p>Repeat the HTTPS test.</p>
+<p>If this fixes the problem, save the working MTU in <code>wg0.conf</code>.</p>
+<p>MTU problems can affect TCP and TLS even when small ICMP packets work.</p>
+<h2 id="8-prepare-the-kill-switch">8. Prepare the Kill Switch</h2>
+<p>Before configuring the firewall, stop qBittorrent:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> stop</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> qbittorrent-nox</span></span></code></pre>
+<p>Check the current firewall:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">nft</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> list</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> tables</span></span></code></pre>
+<p>Verify the WireGuard fwmark:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">wg</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> fwmark</span></span></code></pre>
+<p>This guide assumes:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>0xca6c</span></span></code></pre>
+<p>If your WireGuard configuration uses a different mark, adjust the firewall accordingly.</p>
+<h2 id="9-create-the-nftables-kill-switch">9. Create the nftables Kill Switch</h2>
+<p>Create:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>/etc/nftables-vpn.conf</span></span></code></pre>
+<p>Use the following configuration:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>table inet vpn_killswitch {</span></span>
+<span class="line"><span>}</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>flush table inet vpn_killswitch</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>table inet vpn_killswitch {</span></span>
+<span class="line"><span>    chain output {</span></span>
+<span class="line"><span>        type filter hook output priority 0; policy drop;</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>        # Loopback</span></span>
+<span class="line"><span>        oifname "lo" accept</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>        # VPN traffic</span></span>
+<span class="line"><span>        oifname "wg0" accept</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>        # Local network</span></span>
+<span class="line"><span>        oifname "eth0" ip daddr 192.168.1.0/24 accept</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>        # WireGuard transport</span></span>
+<span class="line"><span>        oifname "eth0" meta mark 0xca6c meta l4proto udp accept</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>        # DHCP</span></span>
+<span class="line"><span>        oifname "eth0" meta nfproto ipv4 udp sport 68 udp dport 67 accept</span></span>
+<span class="line"><span>    }</span></span>
+<span class="line"><span>}</span></span></code></pre>
+<h3 id="important-notes">Important notes</h3>
+<ul>
+<li>The LAN rule permits access to the local subnet.</li>
+<li>The fwmark rule allows encrypted WireGuard transport without hardcoding the VPN endpoint IP.</li>
+<li>Other outbound traffic is blocked.</li>
+<li>The configuration assumes a trusted container.</li>
+<li>The LAN exception is intentionally broad.</li>
+</ul>
+<h3 id="why-use-flush-table">Why use <code>flush table</code>?</h3>
+<p>It allows the firewall rules to be replaced within a single nftables transaction.</p>
+<p>This avoids accumulating duplicate rules and avoids a separate delete-and-recreate sequence.</p>
+<p>Do not use <code>flush ruleset</code>, which can remove unrelated firewall rules.</p>
+<h2 id="10-validate-and-apply-firewall">10. Validate and Apply Firewall</h2>
+<p>Check syntax:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">nft</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -c</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -f</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /etc/nftables-vpn.conf</span></span></code></pre>
+<p>If no errors occur:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">nft</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -f</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /etc/nftables-vpn.conf</span></span></code></pre>
+<p>Verify:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">nft</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> list</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> table</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> inet</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> vpn_killswitch</span></span></code></pre>
+<p>Check VPN connectivity:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -fsS</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --interface</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --max-time</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 10</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://api.ipify.org</span></span></code></pre>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled> nftables syntax valid.</li>
+<li class="task-list-item"><input type="checkbox" disabled> Kill-switch table loaded.</li>
+<li class="task-list-item"><input type="checkbox" disabled> VPN connectivity preserved.</li>
+</ul>
+<p><strong>Important:</strong> Apply firewall changes from a session where you can recover access through the Proxmox console.</p>
+<h2 id="11-test-the-kill-switch">11. Test the Kill Switch</h2>
+<p>Keep qBittorrent stopped.</p>
+<p>Stop WireGuard:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> stop</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg-quick@wg0</span></span></code></pre>
+<p>Test IPv4:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --max-time</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 5</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://api.ipify.org</span></span></code></pre>
+<p>Expected: connection fails.</p>
+<p>Test IPv6:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -6</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --max-time</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 5</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://api64.ipify.org</span></span></code></pre>
+<p>Expected: connection fails.</p>
+<p>Test LAN:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ping</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -c</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 2</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 192.168.1.254</span></span></code></pre>
+<p>Expected: LAN works.</p>
+<p>Restart WireGuard:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> start</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg-quick@wg0</span></span></code></pre>
+<p>Verify:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -fsS</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --interface</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --max-time</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 10</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://api.ipify.org</span></span></code></pre>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled> IPv4 blocked without VPN.</li>
+<li class="task-list-item"><input type="checkbox" disabled> IPv6 blocked without VPN.</li>
+<li class="task-list-item"><input type="checkbox" disabled> LAN remains accessible.</li>
+<li class="task-list-item"><input type="checkbox" disabled> VPN reconnects successfully.</li>
+</ul>
+<p>These tests verify basic outbound blocking, not every possible leak scenario.</p>
+<h2 id="12-enable-wireguard-autostart">12. Enable WireGuard Autostart</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> enable</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg-quick@wg0</span></span></code></pre>
+<p>Verify:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> is-enabled</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg-quick@wg0</span></span></code></pre>
+<p>Expected:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>enabled</span></span></code></pre>
+<p>WireGuard should start automatically after the container reboots.</p>
+<h2 id="13-create-a-persistent-kill-switch-service">13. Create a Persistent Kill-Switch Service</h2>
+<p>Create:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>/etc/systemd/system/vpn-killswitch.service</span></span></code></pre>
+<p>Content:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="ini"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">[Unit]</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">Description</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=VPN Kill Switch</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">DefaultDependencies</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=no</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">After</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=local-fs.target</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">Before</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=network-pre.target wg-quick@wg0.service qbittorrent-nox.service</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">Wants</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=network-pre.target</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">[Service]</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">Type</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=oneshot</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">RemainAfterExit</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=yes</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">ExecStart</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=/usr/sbin/nft -f /etc/nftables-vpn.conf</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">ExecReload</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=/usr/sbin/nft -f /etc/nftables-vpn.conf</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">[Install]</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">WantedBy</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=sysinit.target</span></span></code></pre>
+<p>Apply:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> daemon-reload</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> enable</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> vpn-killswitch.service</span></span></code></pre>
+<p>Start:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> start</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> vpn-killswitch.service</span></span></code></pre>
+<p>Verify:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> is-active</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> vpn-killswitch.service</span></span></code></pre>
+<p>Expected:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>active</span></span></code></pre>
+<p>Manually applied firewall rules may disappear after a reboot.</p>
+<p>The service restores the kill switch during startup.</p>
+<h2 id="14-configure-qbittorrent-dependencies">14. Configure qBittorrent Dependencies</h2>
+<p>Create the override directory:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">mkdir</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -p</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /etc/systemd/system/qbittorrent-nox.service.d</span></span></code></pre>
+<p>Create:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>/etc/systemd/system/qbittorrent-nox.service.d/vpn.conf</span></span></code></pre>
+<p>Content:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="ini"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">[Unit]</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">Requires</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=vpn-killswitch.service wg-quick@wg0.service</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">After</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=vpn-killswitch.service wg-quick@wg0.service</span></span></code></pre>
+<p>Apply:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> daemon-reload</span></span></code></pre>
+<p>Verify:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> qbittorrent-nox.service</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -p</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> Requires</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -p</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> After</span></span></code></pre>
+<p>qBittorrent should not start before the firewall and VPN services.</p>
+<p>However, systemd ordering does not guarantee that the remote VPN connection has completed a handshake.</p>
+<h2 id="15-bind-qbittorrent-to-wireguard">15. Bind qBittorrent to WireGuard</h2>
+<p>Start qBittorrent:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> start</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> qbittorrent-nox</span></span></code></pre>
+<p>Open the Web UI.</p>
+<p>Navigate to:</p>
+<p><strong>Tools → Options → Advanced</strong></p>
+<p>Set:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>Network Interface: wg0</span></span>
+<span class="line"><span>Optional IP address to bind to: All addresses</span></span></code></pre>
+<p>Then:</p>
+<p><strong>Tools → Options → Downloads</strong></p>
+<p>Set:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>Default Save Path: /media/downloads</span></span></code></pre>
+<p>Verify storage:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">findmnt</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /media</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">df</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -h</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /media/downloads</span></span></code></pre>
+<p>Binding qBittorrent to <code>wg0</code> prevents its peer traffic from automatically switching to the physical interface.</p>
+<h2 id="16-verify-after-reboot">16. Verify After Reboot</h2>
+<p>From the Proxmox host:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> reboot</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span></span></code></pre>
+<p>After the container starts, check:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> is-active</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> vpn-killswitch.service</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> is-active</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg-quick@wg0.service</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> systemctl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> is-active</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> qbittorrent-nox.service</span></span></code></pre>
+<p>Check WireGuard:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span></span></code></pre>
+<p>Check firewall:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> nft</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> list</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> table</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> inet</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> vpn_killswitch</span></span></code></pre>
+<p>Check public IP:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pct</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 102</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -4</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -fsS</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --interface</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> wg0</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --max-time</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 10</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://api.ipify.org</span></span></code></pre>
+<h2 id="common-errors">Common Errors</h2>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wg0 already exists</code></td>
+<td>Check service/interface state before starting</td>
+</tr>
+<tr>
+<td><code>resolvconf: command not found</code></td>
+<td>Install <code>openresolv</code></td>
+</tr>
+<tr>
+<td>WireGuard handshake works but HTTPS fails</td>
+<td>Check MTU, routing and firewall</td>
+</tr>
+<tr>
+<td>DNS fails after enabling firewall</td>
+<td>Check DNS bootstrap</td>
+</tr>
+<tr>
+<td>VPN endpoint changes IP</td>
+<td>Use hostname and endpoint refresh strategy</td>
+</tr>
+<tr>
+<td>qBittorrent Web UI inaccessible</td>
+<td>Check LAN routing and firewall</td>
+</tr>
+<tr>
+<td>Internet works without VPN</td>
+<td>Fix kill-switch rules</td>
+</tr>
+<tr>
+<td>VPN fails after reboot</td>
+<td>Check systemd, endpoint DNS and logs</td>
+</tr>
+</tbody>
+</table>
+<p class="copy-status visually-hidden" role="status" aria-live="polite" data-pagefind-ignore></p></div><aside class="toc" data-pagefind-ignore><details open><summary>On this page</summary><ol><li><a href="#1-install-qbittorrent-with-community-scripts">1. Install qBittorrent with Community Scripts</a></li><li><a href="#2-install-required-packages">2. Install Required Packages</a></li><li><a href="#3-generate-wireguard-configuration">3. Generate WireGuard Configuration</a></li><li><a href="#4-verify-dns-before-starting-vpn">4. Verify DNS Before Starting VPN</a></li><li><a href="#5-start-wireguard-safely">5. Start WireGuard Safely</a></li><li><a href="#6-verify-routing">6. Verify Routing</a></li><li><a href="#7-test-vpn-connectivity">7. Test VPN Connectivity</a></li><li class="nested"><a href="#if-https-fails-but-ping-works">If HTTPS fails but ping works</a></li><li><a href="#8-prepare-the-kill-switch">8. Prepare the Kill Switch</a></li><li><a href="#9-create-the-nftables-kill-switch">9. Create the nftables Kill Switch</a></li><li class="nested"><a href="#important-notes">Important notes</a></li><li class="nested"><a href="#why-use-flush-table">Why use flush table?</a></li><li><a href="#10-validate-and-apply-firewall">10. Validate and Apply Firewall</a></li><li><a href="#11-test-the-kill-switch">11. Test the Kill Switch</a></li><li><a href="#12-enable-wireguard-autostart">12. Enable WireGuard Autostart</a></li><li><a href="#13-create-a-persistent-kill-switch-service">13. Create a Persistent Kill-Switch Service</a></li><li><a href="#14-configure-qbittorrent-dependencies">14. Configure qBittorrent Dependencies</a></li><li><a href="#15-bind-qbittorrent-to-wireguard">15. Bind qBittorrent to WireGuard</a></li><li><a href="#16-verify-after-reboot">16. Verify After Reboot</a></li><li><a href="#common-errors">Common Errors</a></li></ol></details></aside></div></article><section class="discussion" aria-labelledby="discussion-heading" data-pagefind-ignore><h2 id="discussion-heading">Discussion</h2><script src="https://giscus.app/client.js" data-repo="trannhatvu/trannhatvu.github.io" data-repo-id="R_kgDOVql-mw" data-category="Announcements" data-category-id="DIC_kwDOVql-m84DK6nK" data-mapping="pathname" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="preferred_color_scheme" data-lang="en" data-loading="lazy" crossorigin="anonymous" async></script></section><script type="module" src="/_astro/_slug_.astro_astro_type_script_index_0_lang.DonNP-bZ.js"></script></main><footer class="site-footer"><div><a href="/">Raini’s Petit Coin<span class="accent">.</span></a><p>Built to be read. Kept deliberately simple.</p></div><span class="footer-label">© 2026 · A work in progress</span></footer><script type="module">var e=document.querySelector(`.theme-toggle`);if(e){e.hidden=!1;let t=()=>e.setAttribute(`aria-pressed`,String(document.documentElement.dataset.theme===`dark`));t(),e.addEventListener(`click`,()=>{let e=document.documentElement.dataset.theme===`dark`?`light`:`dark`;document.documentElement.dataset.theme=e;try{localStorage.setItem(`theme`,e)}catch(e){console.warn(`Theme preference could not be saved.`,e)}t()})}</script></body></html>
