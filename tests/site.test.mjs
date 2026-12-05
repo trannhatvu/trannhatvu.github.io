@@ -158,7 +158,7 @@ test('code, diagrams, metadata, and the shared multilingual search index are bui
   assert.ok(!searchFiles.some(path => /\/pagefind\.vi_/.test(path)), 'only one index should be built');
   const index = JSON.parse(read('pagefind/pagefind-entry.json'));
   assert.deepEqual(Object.keys(index.languages), ['en']);
-  assert.equal(index.languages.en.page_count, 14);
+  assert.equal(index.languages.en.page_count, 15);
 });
 
 test('migrated article snippets use syntax-highlighted Shiki code blocks', () => {

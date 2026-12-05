@@ -1,5 +1,5 @@
 ---
-name: create-conventional-commit
+name: conventional-commit
 description: 'Inspect project changes, write a detailed Conventional Commit message with an 80-character subject and 80-character body-line limit, then create the commit. Use when asked to create, make, or commit a conventional commit.'
 argument-hint: '[optional change scope or intent]'
 user-invocable: true
