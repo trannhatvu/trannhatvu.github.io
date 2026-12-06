@@ -17,34 +17,27 @@ Node is older. The first run may download Node and npm through `npm exec`.
 just install
 just dev
 ```
-
-If you prefer direct npm commands on a machine with older Node, run them under a
-temporary, project-compatible runtime without changing the system installation:
-
-```sh
-npm exec --yes --package=node@22.23.4 --package=npm@10 --call 'npm ci && npm run dev'
-```
-
-The same wrapper can run `npm run check`, `npm run build`, or `npm run preview`.
-
-Common helpers:
+Common helpers after `just install`:
 
 ```sh
 just                 # list available recipes
-just check           # type-check
 just pages-config     # regenerate Pages CMS config
-just build           # build site and search index
-just publish         # build and publish dist/ to the gh-pages branch
-just test            # build, then run static-site tests
-just browser-install # install Chromium once for browser tests
-just test-browser    # build, then run browser tests
-just verify          # type-check, build, and run static tests
-just verify-browser  # run all checks, including browser tests
-just preview         # build, then preview the production site
+just dev              # run Astro's hot-reloading development server
+just verify           # type-check, build, and run static and browser tests
+just publish          # build and publish dist/ to the gh-pages branch
 ```
 
-Open the address printed by Astro. Search is generated after the production build,
-so development mode displays an explanatory message instead of a broken index.
+`just install` installs npm dependencies and Chromium. Use `just dev` while
+editing; it reads the source tree and reloads changes automatically. Search is
+generated during the production build, so development mode displays an
+explanatory message instead of a broken index.
+
+To inspect the production output without publishing it, run:
+
+```sh
+npm run build
+npm run preview
+```
 
 ## Personalize before publishing
 
@@ -64,8 +57,12 @@ an explicit choice is stored locally in your browser.
 ## Publish a post
 
 Create a Markdown file in `src/content/writing/`.
-GitHub's **Add file → Create new file** editor is sufficient. Commit to `main` to
-build and publish automatically after Pages has been enabled.
+GitHub's **Add file → Create new file** editor is sufficient. Commit the source
+to `main`, then run `just publish` from a local checkout to deploy it.
+
+Astro treats Markdown as a source format. It is rendered into
+`dist/writing/<slug>/index.html`; the source `.md` file is intentionally not
+copied into `dist/`.
 
 ### Edit with Pages CMS
 
@@ -77,8 +74,8 @@ to GitHub. Pull those changes locally before publishing with `just publish`.
 
 The checked-in configuration is generated from the Astro writing schema. After
 changing that schema or its Pages CMS editor metadata, run `just pages-config`
-and commit the updated `.pages.yml`. `just check` verifies that the generated
-file is current.
+and commit the updated `.pages.yml`. `just verify` checks that the generated
+file is current as part of the Astro validation.
 
 ```yaml
 ---
@@ -144,7 +141,7 @@ links.
 
 1. From a local checkout with push access to `origin`, run `just publish`. This
    builds the site and search index, then creates or updates the `gh-pages`
-   branch with `dist/`.
+   branch with the rendered contents of `dist/`.
 2. In **Settings → Pages → Build and deployment**, choose **Deploy from a
    branch**, then select `gh-pages` and `/(root)`.
 3. After updating content through Pages CMS, pull the changes locally and run
@@ -155,7 +152,10 @@ links.
 
 This configuration is for a user-site repository at the domain root, not a
 project site hosted under a repository subpath. No GitHub repository is created
-or published by the local setup itself.
+or published by the local setup itself. `just publish` pushes only the generated
+`gh-pages` branch with its history preserved; it does not force-push `main` or
+`gh-pages`. The custom domain is stored in `public/CNAME`, so each build copies
+it into `dist/CNAME` and every publish retains the domain.
 
 ## Validation
 
@@ -164,14 +164,16 @@ canonical URLs, both content languages without language-prefixed routes, draft
 exclusion, syntax highlighting, search output, and the GitHub Pages branch
 artifact. Build before running it.
 
-Run `just verify-browser` locally to check the site and reader interactions.
+Run `just verify` locally to type-check the project, build the site, and check
+static output and reader interactions. Install the required dependencies and
+Chromium first with `just install`.
 
-For local browser testing, install Chromium once:
+The equivalent direct browser-test commands are:
 
 ```sh
 npx playwright install chromium
+npm run build
 npm run test:browser
 ```
-
-Build first. The runner starts a temporary production preview automatically,
-or reuses an existing preview at port 4321 during local development.
+The browser runner starts a temporary production preview automatically, or
+reuses an existing preview at port 4321 during local development.
